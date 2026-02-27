@@ -1,0 +1,403 @@
+@startuml OnlineMarketplace
+
+skinparam classAttributeIconSize 0
+skinparam monochrome false
+skinparam shadowing false
+skinparam class {
+    BackgroundColor White
+    BorderColor #333333
+    ArrowColor #333333
+    FontName Arial
+}
+skinparam stereotypeCBackgroundColor #D4E6FF
+skinparam stereotypeIBackgroundColor #D4FFD4
+skinparam stereotypeEBackgroundColor #FFE4B5
+
+title Online Marketplace System — Class Diagram
+
+' ─────────────────────────────────────────────
+' INTERFACES
+' ─────────────────────────────────────────────
+
+interface PaymentStrategy {
+    +pay(amount: double): boolean
+    +getMethodName(): String
+}
+
+interface ShippingStrategy {
+    +ship(order: Order): String
+    +getCost(order: Order): double
+}
+
+interface OrderObserver {
+    +onOrderPlaced(order: Order): void
+    +onOrderShipped(order: Order): void
+    +onOrderCancelled(order: Order): void
+}
+
+' ─────────────────────────────────────────────
+' ENUM
+' ─────────────────────────────────────────────
+
+enum OrderStatus {
+    PENDING
+    PAID
+    SHIPPED
+    CANCELLED
+    --
+    -description: String
+    +getDescription(): String
+    +toString(): String
+}
+
+' ─────────────────────────────────────────────
+' PAYMENT STRATEGIES
+' ─────────────────────────────────────────────
+
+class CreditCardPayment {
+    - cardNumber: String
+    - cvv: String
+    --
+    + CreditCardPayment(cardNumber: String, cvv: String)
+    + pay(amount: double): boolean
+    + getMethodName(): String
+    + getMaskedCardNumber(): String
+    - isAllDigits(s: String): boolean
+}
+
+class PayPalPayment {
+    - email: String
+    --
+    + PayPalPayment(email: String)
+    + pay(amount: double): boolean
+    + getMethodName(): String
+    + getEmail(): String
+}
+
+' ─────────────────────────────────────────────
+' SHIPPING STRATEGIES
+' ─────────────────────────────────────────────
+
+class StandardShipping {
+    - costPerKg: double
+    --
+    + StandardShipping(costPerKg: double)
+    + getCost(order: Order): double
+    + ship(order: Order): String
+    + getCostPerKg(): double
+}
+
+class ExpressShipping {
+    - flatFee: double
+    --
+    + ExpressShipping(flatFee: double)
+    + getCost(order: Order): double
+    + ship(order: Order): String
+    + getFlatFee(): double
+}
+
+' ─────────────────────────────────────────────
+' OBSERVERS
+' ─────────────────────────────────────────────
+
+class EmailNotification {
+    - emailAddress: String
+    --
+    + EmailNotification(emailAddress: String)
+    + onOrderPlaced(order: Order): void
+    + onOrderShipped(order: Order): void
+    + onOrderCancelled(order: Order): void
+    + getEmailAddress(): String
+}
+
+class AdminLogger {
+    - logs: List<String>
+    --
+    + AdminLogger()
+    + onOrderPlaced(order: Order): void
+    + onOrderShipped(order: Order): void
+    + onOrderCancelled(order: Order): void
+    + getLogs(): List<String>
+    + printAllLogs(): void
+    - timestamp(): String
+}
+
+' ─────────────────────────────────────────────
+' ABSTRACT PRODUCT HIERARCHY
+' ─────────────────────────────────────────────
+
+abstract class Product {
+    - productId: int
+    - name: String
+    - price: double
+    - stockQuantity: int
+    - seller: Seller
+    --
+    + Product(productId, name, price, stockQuantity, seller)
+    + reduceStock(qty: int): void
+    + isAvailable(): boolean
+    + restockBy(qty: int): void
+    + getProductId(): int
+    + getName(): String
+    + getPrice(): double
+    + getStockQuantity(): int
+    + getSeller(): Seller
+    + setPrice(price: double): void
+    + {abstract} getCategory(): String
+    + toString(): String
+}
+
+class PhysicalProduct {
+    - weightKg: double
+    - dimensions: String
+    --
+    + PhysicalProduct(productId, name, price, stockQuantity,\n  seller, weightKg, dimensions)
+    + getCategory(): String
+    + getWeightKg(): double
+    + getDimensions(): String
+    + toString(): String
+}
+
+class DigitalProduct {
+    - downloadUrl: String
+    - fileSizeMB: double
+    --
+    + DigitalProduct(productId, name, price, stockQuantity,\n  seller, downloadUrl, fileSizeMB)
+    + getCategory(): String
+    + getDownloadUrl(): String
+    + getFileSizeMB(): double
+    + toString(): String
+}
+
+' ─────────────────────────────────────────────
+' GENERIC CATALOGUE
+' ─────────────────────────────────────────────
+
+class "Catalogue<T extends Product>" as Catalogue {
+    - items: List<T>
+    --
+    + Catalogue()
+    + add(item: T): void
+    + remove(productId: int): boolean
+    + findById(productId: int): T
+    + filter(predicate: Predicate<T>): List<T>
+    + getAll(): List<T>
+    + size(): int
+    + isEmpty(): boolean
+    + toString(): String
+}
+
+' ─────────────────────────────────────────────
+' ORDER ITEM
+' ─────────────────────────────────────────────
+
+class OrderItem {
+    - product: Product
+    - quantity: int
+    - priceAtPurchase: double
+    --
+    + OrderItem(product: Product, quantity: int)
+    + getSubtotal(): double
+    + getProduct(): Product
+    + getQuantity(): int
+    + getPriceAtPurchase(): double
+    + toString(): String
+}
+
+' ─────────────────────────────────────────────
+' ORDER
+' ─────────────────────────────────────────────
+
+class Order {
+    - orderId: int
+    - buyer: Buyer
+    - items: List<OrderItem>
+    - status: OrderStatus
+    - paymentStrategy: PaymentStrategy
+    - shippingStrategy: ShippingStrategy
+    - observers: List<OrderObserver>
+    - createdDate: LocalDate
+    --
+    + Order(orderId, buyer, items,\n  paymentStrategy, shippingStrategy)
+    + addObserver(observer: OrderObserver): void
+    + checkout(): boolean
+    + ship(): void
+    + cancel(): void
+    + getTotal(): double
+    + getOrderId(): int
+    + getBuyer(): Buyer
+    + getItems(): List<OrderItem>
+    + getStatus(): OrderStatus
+    + getPaymentStrategy(): PaymentStrategy
+    + getShippingStrategy(): ShippingStrategy
+    - notifyPlaced(): void
+    - notifyShipped(): void
+    - notifyCancelled(): void
+    + toString(): String
+}
+
+' ─────────────────────────────────────────────
+' ABSTRACT USER HIERARCHY
+' ─────────────────────────────────────────────
+
+abstract class User {
+    - userId: int
+    - username: String
+    - password: String
+    --
+    + User(userId, username, password)
+    + login(username, password): boolean
+    + {abstract} getRole(): String
+    + getUserId(): int
+    + getUsername(): String
+    + toString(): String
+}
+
+class Buyer {
+    - fullName: String
+    - cart: List<OrderItem>
+    - orders: List<Order>
+    --
+    + Buyer(userId, username, password, fullName)
+    + addToCart(product: Product, quantity: int): void
+    + clearCart(): void
+    + getCartTotal(): double
+    + addOrder(order: Order): void
+    + getCart(): List<OrderItem>
+    + getOrders(): List<Order>
+    + getFullName(): String
+    + getRole(): String
+    + toString(): String
+}
+
+class Seller {
+    - shopName: String
+    - catalogue: Catalogue<Product>
+    --
+    + Seller(userId, username, password, shopName)
+    + listProduct(product: Product): void
+    + removeProduct(productId: int): boolean
+    + getRevenue(allOrders: List<Order>): double
+    + getShopName(): String
+    + getCatalogue(): Catalogue<Product>
+    + getRole(): String
+    + toString(): String
+}
+
+class Admin {
+    - allOrders: List<Order>
+    - allUsers: List<User>
+    - logger: AdminLogger
+    --
+    + Admin(userId, username, password,\n  allOrders, allUsers, logger)
+    + generateReport(): String
+    + getLogger(): AdminLogger
+    + getAllOrders(): List<Order>
+    + getRole(): String
+}
+
+' ─────────────────────────────────────────────
+' MARKETPLACE
+' ─────────────────────────────────────────────
+
+class Marketplace {
+    - users: List<User>
+    - allOrders: List<Order>
+    - logger: AdminLogger
+    - nextUserId: int
+    - nextOrderId: int
+    - nextProductId: int
+    --
+    + Marketplace()
+    - loadSampleData(): void
+    + login(username, password): User
+    + registerBuyer(username, password, fullName): Buyer
+    + registerSeller(username, password, shopName): Seller
+    + searchProducts(keyword, category, maxPrice): List<Product>
+    + placeOrder(buyer, payment, shipping): Order
+    + findOrderById(orderId: int): Order
+    + getUsers(): List<User>
+    + getAllOrders(): List<Order>
+    + getLogger(): AdminLogger
+    + getNextProductId(): int
+}
+
+' ─────────────────────────────────────────────
+' EXCEPTIONS
+' ─────────────────────────────────────────────
+
+class OutOfStockException {
+    + OutOfStockException(message: String)
+}
+class PaymentFailedException {
+    + PaymentFailedException(message: String)
+}
+class OrderNotFoundException {
+    + OrderNotFoundException(message: String)
+}
+class InvalidLoginException {
+    + InvalidLoginException(message: String)
+}
+class EmptyCartException {
+    + EmptyCartException(message: String)
+}
+
+' ─────────────────────────────────────────────
+' RELATIONSHIPS
+' ─────────────────────────────────────────────
+
+' Interface implementations
+CreditCardPayment  ..|> PaymentStrategy
+PayPalPayment      ..|> PaymentStrategy
+StandardShipping   ..|> ShippingStrategy
+ExpressShipping    ..|> ShippingStrategy
+EmailNotification  ..|> OrderObserver
+AdminLogger        ..|> OrderObserver
+
+' Product inheritance
+Product        <|-- PhysicalProduct
+Product        <|-- DigitalProduct
+
+' User inheritance
+User  <|-- Buyer
+User  <|-- Seller
+User  <|-- Admin
+
+' Order composition
+Order *-- "1..*" OrderItem    : items
+Order *-- "0..*" OrderObserver : observers
+Order --> "1" PaymentStrategy  : paymentStrategy
+Order --> "1" ShippingStrategy : shippingStrategy
+Order --> "1" OrderStatus      : status
+
+' OrderItem association
+OrderItem --> "1" Product : product
+
+' Buyer composition
+Buyer *-- "0..*" OrderItem : cart
+Buyer *-- "0..*" Order     : orders
+
+' Seller composition
+Seller *-- "1" Catalogue : catalogue
+Catalogue ..> Product    : <T extends Product>
+
+' Product references seller
+Product --> "1" Seller : seller
+
+' Admin references
+Admin --> "0..*" Order : allOrders
+Admin --> "1" AdminLogger : logger
+
+' Marketplace aggregation
+Marketplace o-- "0..*" User  : users
+Marketplace o-- "0..*" Order : allOrders
+Marketplace o-- "1" AdminLogger : logger
+
+' Exception inheritance
+Exception <|-- OutOfStockException
+Exception <|-- PaymentFailedException
+Exception <|-- OrderNotFoundException
+Exception <|-- InvalidLoginException
+Exception <|-- EmptyCartException
+
+@enduml
